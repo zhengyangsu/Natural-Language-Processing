@@ -1,6 +1,6 @@
 # Latin → English Translation with LoRA
 
-Fine-tuning a Latin language model to translate Latin into English, using QLoRA (4-bit quantization + LoRA), as the final project for [course name].
+Fine-tuning a Latin language model to translate Latin into English, using QLoRA (4-bit quantization + LoRA), as the final project for IAT 360.
 
 ## Overview
 | | |
@@ -9,7 +9,7 @@ Fine-tuning a Latin language model to translate Latin into English, using QLoRA 
 | **Base model** | [`hathibelagal/llama-3.2-latin`](https://huggingface.co/hathibelagal/llama-3.2-latin) (3B, decoder-only, fine-tuned from Llama 3.2 3B) |
 | **Method** | QLoRA: 4-bit NF4 base model + LoRA adapters (`peft`, `bitsandbytes`) |
 | **Public data** | [`grosenthal/latin_english_parallel`](https://huggingface.co/datasets/grosenthal/latin_english_parallel) (~101k pairs, MIT) |
-| **Our new data** | [Perseus Digital Library](https://www.perseus.tufts.edu): 50 test pairs from Plautus' *Amphitruo* (`plautus_amphitruo_test50.jsonl`) |
+| **Our new data** | [Perseus Digital Library](https://www.perseus.tufts.edu): team test set (`data/train_combined.jsonl`, 126 pairs; used for testing only) |
 | **Metrics** | chrF, BLEU, perplexity |
 
 Translation is framed as text generation. Each training example is:
@@ -22,26 +22,32 @@ English: <English translation>
 The loss is computed on the English part only.
 
 ## Pipeline
-1. **Collect:** load the public corpus; add our own aligned pairs (`file` field = source work).
-2. **Clean:** Unicode normalization, remove markup and footnote markers, drop empty rows and misaligned pairs (extreme length ratio), remove duplicates. We do **not** lowercase, remove stop words, stem or lemmatize: Latin endings carry grammatical information that translation needs.
-3. **Split:** by source work (not by row) to avoid near-duplicate leakage; remove training sentences that also appear in validation/test; save the fixed splits.
-4. **Tokenize:** the base model's own tokenizer; prompt tokens masked from the loss.
-5. **Baseline:** evaluate the untuned model on the fixed test set.
-6. **Fine-tune:** QLoRA, default `r=8`, `lora_alpha=8`, `q_proj` and `v_proj`, learning rate 2e-4 (cosine), 3 epochs, batch size 4 with 4 accumulation steps, seed 42, Tesla T4.
-7. **Evaluate:** the same 900-example test set and the 50 Plautus pairs.
-8. **Save:** only the LoRA adapter.
+1. **Load:** the public corpus and the team test set.
+2. **Clean:** Unicode NFC, strip HTML tags, collapse whitespace; drop pairs with fewer than 3 words on either side, an English column detected as Latin, or an extreme length ratio. We do **not** lowercase, stem or lemmatize: Latin endings carry grammatical information that translation needs.
+3. **Filter length:** drop examples longer than 256 tokens.
+4. **Split:** use the dataset's own splits, taking 900 validation and 900 test examples. Remove validation and test sentences from training, and remove duplicate Latin sentences. The final run also caps Vulgate examples at 10,000.
+5. **Tokenize:** the base model's own tokenizer; prompt tokens are masked from the loss.
+6. **Baseline:** evaluate the untuned model.
+7. **Fine-tune:** QLoRA, 3 epochs, learning rate 2e-4 (cosine), 16 examples per step, seed 42, Tesla T4.
+8. **Evaluate:** loss, perplexity, BLEU and chrF, plus bootstrap confidence intervals, output checks, worst cases and greedy vs. beam search.
+9. **Save:** only the LoRA adapter.
 
 ## Repository structure
 ```
 .
-├── README.md
-├── notebooks/
-│   └── latin_translation_lora.ipynb   # minimal pipeline, every line commented
-├── data/                              # our aligned pairs
-└── results/                           # scores, sample outputs
+├── README.MD
+├── latin_translation_lora.ipynb
+├── latin_translation_lora_configs.ipynb
+└── data/
+    ├── train_combined.jsonl              # team test set used by the notebook
+    ├── plautus_amphitruo_test50.jsonl    # 50 pairs
+    ├── Leon_plautus_amphitruo.jsonl
+    ├── Kathryn_test_data.txt
+    ├── MackenziesTestData.txt
+    └── RileyTestData.txt
 ```
 
-Open the notebook in Colab (GPU runtime) or locally. Settings are in the `CONFIG` dictionary. When running locally, remove the Google Drive mount lines and change `save_dir`.
+Open the notebook in Colab with a GPU runtime. It mounts Google Drive and uses `/content/drive/MyDrive/NLP_Project`; change `project_path` if needed. Set `LABEL` and the LoRA settings for each experiment. The notebook is currently set to the final run.
 
 ## Results
 
@@ -55,7 +61,7 @@ Scores are on the 900-example test set. Perplexity is exp(test loss).
 
 ### All runs
 
-`mine` is the 50-pair Plautus set.
+`mine` is the team's own test set. Runs other than `full_vulgate10k` used 50 pairs from Plautus' *Amphitruo*; `full_vulgate10k` used the 126-pair combined set, so its `mine` scores (†) are not comparable with the others.
 
 | Run | Change from default | Trainable params | Val loss | Test perplexity | Test BLEU | Test chrF | Mine BLEU | Mine chrF |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -72,7 +78,7 @@ Scores are on the 900-example test set. Perplexity is exp(test loss).
 | `decay0.05_qv` | Weight decay 0.05 | 2.29M | 1.561 | 4.84 | 19.56 | 41.84 | 11.59 | 34.77 |
 | `decay0.07_qv` | Weight decay 0.07 | 2.29M | 1.560 | 4.82 | 19.32 | 41.84 | 11.01 | 34.68 |
 | `decay0.1_qv` | Weight decay 0.1 | 2.29M | 1.560 | 4.83 | 19.42 | 41.94 | 11.50 | 35.08 |
-| `full_vulgate10k` | Attention and MLP, 74,728 examples, weight decay 0.1* | 12.16M | 1.392 | 4.12 | 22.65 | 44.87 | 11.55 | 37.28 |
+| `full_vulgate10k` | Attention and MLP, 74,728 examples, weight decay 0.1* | 12.16M | 1.392 | 4.12 | 22.65 | 44.87 | 11.55† | 37.28† |
 
 \* Also uses batch size 8, 2 accumulation steps and 420 warmup steps.
 
@@ -83,11 +89,12 @@ Scores are on the 900-example test set. Perplexity is exp(test loss).
 - **More capacity lowers validation loss slightly.** Larger rank, higher alpha and more target modules each reduce it, with little change in BLEU or chrF.
 - **Weight decay had no clear effect** between 0 and 0.1.
 - **The full run scores best on the test set.** It changes training data size, target modules and other settings together, so the gain cannot be attributed to data alone.
-- **Generalization to Plautus is limited.** Mine chrF improves over the baseline, but Mine BLEU is mixed. With 50 examples, it is also noisy (the repeated runs differ by 1.04).
+- **Generalization to Plautus is limited.** For the 50-pair runs, Mine chrF improves over the baseline, but Mine BLEU is mixed. With 50 examples, it is also noisy (the repeated runs differ by 1.04).
 
 ## Limitations
 
-- Each configuration uses a single seed.
+- Runs share one seed; most configurations were run once.
+- The 9,646-example runs use a 10% sample of the training pool.
 - The recorded runtime (21 s) and final train loss (0.0) for `full_vulgate10k` do not reflect a full training run, so they are not reported.
 
 ## Attribution and references
