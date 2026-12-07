@@ -1,4 +1,4 @@
-# Latin → English Translation with LoRA
+# Latin to English Translation with LoRA
 
 Fine-tuning a Latin language model to translate Latin into English, using QLoRA (4-bit quantization + LoRA), as the final project for IAT 360.
 
