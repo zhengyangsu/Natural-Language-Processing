@@ -9,7 +9,7 @@ Fine-tuning a Latin language model to translate Latin into English, using QLoRA 
 | **Base model** | [`hathibelagal/llama-3.2-latin`](https://huggingface.co/hathibelagal/llama-3.2-latin) (3B, decoder-only, fine-tuned from Llama 3.2 3B) |
 | **Method** | QLoRA: 4-bit NF4 base model + LoRA adapters (`peft`, `bitsandbytes`) |
 | **Public data** | [`grosenthal/latin_english_parallel`](https://huggingface.co/datasets/grosenthal/latin_english_parallel) (~101k pairs, MIT) |
-| **Our new data** | [Perseus Digital Library](https://www.perseus.tufts.edu): team test set (`data/train_combined.jsonl`, 126 pairs; used for testing only) |
+| **Our new data** | [Perseus Digital Library](https://www.perseus.tufts.edu): Amphitruo test set (`data/train_combined.jsonl`, 126 pairs; used for testing only) |
 | **Metrics** | chrF, BLEU, perplexity |
 
 Translation is framed as text generation. Each training example is:
