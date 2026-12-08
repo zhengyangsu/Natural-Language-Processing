@@ -5,7 +5,7 @@ Fine-tuning a Latin language model to translate Latin into English, using QLoRA 
 ## Overview
 | | |
 |---|---|
-| **Task** | Latin → English sentence translation |
+| **Task** | Latin to English sentence translation |
 | **Base model** | [`hathibelagal/llama-3.2-latin`](https://huggingface.co/hathibelagal/llama-3.2-latin) (3B, decoder-only, fine-tuned from Llama 3.2 3B) |
 | **Method** | QLoRA: 4-bit NF4 base model + LoRA adapters (`peft`, `bitsandbytes`) |
 | **Public data** | [`grosenthal/latin_english_parallel`](https://huggingface.co/datasets/grosenthal/latin_english_parallel) (~101k pairs, MIT) |
